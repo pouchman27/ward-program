@@ -273,8 +273,8 @@ function actRowHtml(r, featured){
   const st = parseTimeMin(r.schedule);
   const start = st != null ? st : 19*60;
   const gnames = Object.keys(r.groups||{}).map(k=>YW_LABELS[k]?YW_LABELS[k].name:k).join(', ');
-  const cal = gcalLink(gcalUrl('Milton Ward Youth Activity', r.date, start, start+60, (r.schedule?r.schedule+'\n':'') + (gnames?('Groups: '+gnames):'')));
-  return `<div class="card">${featured?'<div class="prog-tag">This week</div>':''}
+  const cal = r.date < '2027-01-01' ? gcalLink(gcalUrl('Milton Ward Youth Activity', r.date, start, start+60, (r.schedule?r.schedule+'\n':'') + (gnames?('Groups: '+gnames):''))) : '';
+  return `<div class="card">${featured?`<div class="prog-tag">${esc(featured)}</div>`:''}
     <div class="${featured?'prog-date serif':''}" style="${featured?'':'font-family:Georgia,serif;font-size:1.1rem;color:var(--navy)'}">${esc(fmtDate(r.date))}</div>
     ${meta}
     <div>${cal}</div>
@@ -302,7 +302,8 @@ function renderActivities(){
   const ylf = YW_LABELS[ACT_FILTER];
   if(ylf) h += `<div class="act-purpose">${esc(ylf.name)} &middot; ${esc(ylf.ages)}</div>`;
   if(upcoming.length){
-    h += actRowHtml(upcoming[0], true);
+    const nextWeek = new Date(today); nextWeek.setDate(nextWeek.getDate()+7);
+    h += actRowHtml(upcoming[0], new Date(upcoming[0].date+'T00:00:00') < nextWeek ? 'This week' : 'Next listed date');
     h += upcoming.slice(1,7).map(r=>actRowHtml(r,false)).join('');
   } else {
     h += `<div class="notice">No upcoming activities listed.</div>`;
