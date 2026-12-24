@@ -360,13 +360,24 @@ function campFlyerLink(item, section){
   }
   return `<div style="margin-top:8px"><a href="${esc(campFlyerObjectUrl)}" target="_blank" rel="noopener">View camp flyer</a></div>`;
 }
+let peachFlyerObjectUrl;
+function peachFlyerImage(item, section){
+  if(section !== 'Stake Announcements' || !item.startsWith('Roswell Stake: BYU Peach Bowl Watch Party') ||
+     !item.includes('January 1, 2027') || !item.includes('3:00 PM ET') || !DATA.stake_peach_bowl_2027_flyer) return '';
+  if(!peachFlyerObjectUrl){
+    const bytes = Uint8Array.from(atob(DATA.stake_peach_bowl_2027_flyer), c => c.charCodeAt(0));
+    peachFlyerObjectUrl = URL.createObjectURL(new Blob([bytes], {type: 'image/webp'}));
+  }
+  const url = esc(peachFlyerObjectUrl);
+  return `<div style="margin-top:10px"><a href="${url}" target="_blank" rel="noopener" aria-label="View full-size Peach Bowl watch party flyer"><img src="${url}" alt="Roswell Georgia Stake BYU vs. Georgia watch party flyer, revised time" width="260" style="display:block;max-width:100%;height:auto;border-radius:4px" loading="lazy"></a></div>`;
+}
 function renderAnnouncements(){
   const pdf = "";
   const secs = DATA.announcement_sections || [];
   if(secs.length){
     const head = `<div class="card" style="text-align:center"><h2 class="sec" style="border:none;margin:0">Announcements</h2></div>`;
     return head + secs.map(sctn => sctn.items.length ? `<div class="card"><h2 class="sec">${esc(sctn.header)}</h2>
-      <ul class="plain">${sctn.items.map(i=>`<li>${announcementHtml(i)}${campFlyerLink(i, sctn.header)}</li>`).join('')}</ul></div>` : '').join('') + pdf;
+      <ul class="plain">${sctn.items.map(i=>`<li>${announcementHtml(i)}${campFlyerLink(i, sctn.header)}${peachFlyerImage(i, sctn.header)}</li>`).join('')}</ul></div>` : '').join('') + pdf;
   }
   const p = currentProgram();
   const anns = p && p.announcements ? p.announcements : [];
