@@ -442,34 +442,51 @@ function start(d){
   route();
 }
 async function boot(){
-  let buf;
-  try{ buf = await (await fetch('data.enc')).arrayBuffer(); }
-  catch(e){ document.getElementById('app').innerHTML = `<div class="notice">Could not load program data.</div>`; return; }
-  const bytes = new Uint8Array(buf);
-  const salt = bytes.slice(0,16), iv = bytes.slice(16,32), ct = bytes.slice(32);
-  const saved = sessionStorage.getItem('mwk');
-  if(saved){
-    try{
-      const key = await crypto.subtle.importKey('raw', unb64(saved), 'AES-CBC', true, ['decrypt']);
-      const d = await tryDecrypt(key, iv, ct);
-      if(d){ start(d); return; }
-    }catch(e){}
-    sessionStorage.removeItem('mwk');
-  }
-  document.getElementById('gateform').addEventListener('submit', async (ev)=>{
-    ev.preventDefault();
-    const pw = document.getElementById('gatepw').value;
-    const key = await deriveKey(pw, salt);
-    const d = await tryDecrypt(key, iv, ct);
-    if(d){
-      sessionStorage.setItem('mwk', b64(await crypto.subtle.exportKey('raw', key)));
-      start(d);
-    } else {
-      document.getElementById('gateerr').style.display = 'block';
-      document.getElementById('gatepw').value = '';
-      document.getElementById('gatepw').focus();
-    }
+  // Listen for the passphrase before the large program file finishes downloading,
+  // so an early tap waits for it instead of reloading the page.
+  const form = document.getElementById('gateform');
+  const btn = form.querySelector('button[type="submit"]');
+  const loadFailed = () => { document.getElementById('app').innerHTML = `<div class="notice">Could not load program data.</div>`; };
+  const data = fetch('data.enc').then(async (r) => {
+    if(!r.ok) throw new Error('data ' + r.status);
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    return { salt: bytes.slice(0,16), iv: bytes.slice(16,32), ct: bytes.slice(32) };
   });
+  data.catch(loadFailed);
+  let busy = false, opened = false;
+  form.addEventListener('submit', async (ev)=>{
+    ev.preventDefault();
+    if(busy || opened) return;
+    busy = true;
+    const label = btn.textContent;
+    btn.textContent = 'Loading\u2026';
+    btn.disabled = true;
+    try{
+      const {salt, iv, ct} = await data;
+      const pw = document.getElementById('gatepw').value;
+      const key = await deriveKey(pw, salt);
+      const d = await tryDecrypt(key, iv, ct);
+      if(d){
+        sessionStorage.setItem('mwk', b64(await crypto.subtle.exportKey('raw', key)));
+        opened = true;
+        start(d);
+      } else {
+        document.getElementById('gateerr').style.display = 'block';
+        document.getElementById('gatepw').value = '';
+        document.getElementById('gatepw').focus();
+      }
+    }catch(e){ loadFailed(); }
+    finally{ busy = false; btn.textContent = label; btn.disabled = false; }
+  });
+  const saved = sessionStorage.getItem('mwk');
+  if(!saved) return;
+  try{
+    const {iv, ct} = await data;
+    const key = await crypto.subtle.importKey('raw', unb64(saved), 'AES-CBC', true, ['decrypt']);
+    const d = await tryDecrypt(key, iv, ct);
+    if(d){ if(!opened){ opened = true; start(d); } return; }
+  }catch(e){}
+  sessionStorage.removeItem('mwk');
 }
 boot();
 window.addEventListener('hashchange', route);
